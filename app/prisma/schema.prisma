@@ -1,0 +1,248 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["driverAdapters"]
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+enum UserRole {
+  ADMIN
+  ACCOUNT_MANAGER
+  CHAT_LEAD
+  CHATTER
+  CREATOR
+}
+
+enum Platform {
+  TIKTOK
+  INSTAGRAM
+  SNAPCHAT
+  PASSES
+  FANFIX
+  OTHER
+}
+
+enum ContentStatus {
+  DRAFT
+  SCHEDULED
+  POSTED
+  CANCELLED
+}
+
+enum DealStatus {
+  PROSPECTING
+  NEGOTIATING
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum MessageType {
+  MASS_MESSAGE
+  PPV_OFFER
+  PERSONAL_REPLY
+  PROMO
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  password      String?
+  role          UserRole  @default(CHATTER)
+  creatorId     String?
+  creator       Creator?  @relation(fields: [creatorId], references: [id])
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  accounts      Account[]
+  sessions      Session[]
+
+  assignedCreators    CreatorAssignment[]
+  contentPosts        ContentPost[]
+  messagingLogs       MessagingLog[]
+  brandDeals          BrandDeal[]
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model Creator {
+  id          String   @id @default(cuid())
+  name        String
+  handle      String?
+  email       String?
+  phone       String?
+  joinDate    DateTime @default(now())
+  isActive    Boolean  @default(true)
+  avatarUrl   String?
+  bio         String?
+  platforms   String   @default("[]")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  users            User[]
+  assignments      CreatorAssignment[]
+  ttk              CreatorTTK[]
+  contentPosts     ContentPost[]
+  revenueEntries   RevenueEntry[]
+  brandDeals       BrandDeal[]
+  messagingLogs    MessagingLog[]
+  evergreenContent EvergreenContent[]
+}
+
+model CreatorAssignment {
+  id        String   @id @default(cuid())
+  creatorId String
+  userId    String
+  role      UserRole
+  creator   Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([creatorId, userId])
+}
+
+model CreatorTTK {
+  id        String   @id @default(cuid())
+  creatorId String
+  category  String
+  title     String
+  content   String
+  creator   Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ContentPost {
+  id           String        @id @default(cuid())
+  creatorId    String
+  authorId     String?
+  platform     Platform
+  contentType  String
+  title        String
+  caption      String?
+  notes        String?
+  status       ContentStatus @default(DRAFT)
+  scheduledAt  DateTime?
+  postedAt     DateTime?
+  likes        Int?
+  views        Int?
+  comments     Int?
+  shares       Int?
+  saves        Int?
+  isEvergreen  Boolean       @default(false)
+  creator      Creator       @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  author       User?         @relation(fields: [authorId], references: [id])
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+}
+
+model RevenueEntry {
+  id           String   @id @default(cuid())
+  creatorId    String
+  platform     Platform
+  date         DateTime
+  amount       Float
+  category     String
+  notes        String?
+  creator      Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model BrandDeal {
+  id            String     @id @default(cuid())
+  creatorId     String
+  managedById   String?
+  brand         String
+  campaignName  String?
+  platform      Platform?
+  status        DealStatus @default(PROSPECTING)
+  dealValue     Float?
+  paidAmount    Float      @default(0)
+  startDate     DateTime?
+  endDate       DateTime?
+  deliverables  String?
+  contractNotes String?
+  paymentNotes  String?
+  creator       Creator    @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  managedBy     User?      @relation(fields: [managedById], references: [id])
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+model MessagingLog {
+  id          String      @id @default(cuid())
+  creatorId   String
+  chatterId   String?
+  platform    Platform
+  messageType MessageType
+  subject     String?
+  notes       String?
+  revenue     Float       @default(0)
+  sentAt      DateTime    @default(now())
+  creator     Creator     @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  chatter     User?       @relation(fields: [chatterId], references: [id])
+  createdAt   DateTime    @default(now())
+}
+
+model EvergreenContent {
+  id           String   @id @default(cuid())
+  creatorId    String
+  platform     Platform
+  title        String
+  description  String?
+  contentType  String
+  tags         String   @default("[]")
+  metrics      String?
+  sourcePostId String?
+  isActive     Boolean  @default(true)
+  creator      Creator  @relation(fields: [creatorId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+}
